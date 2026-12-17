@@ -1,0 +1,14 @@
+interface:
+  display_name: Make Zack D. Films-Style Shorts
+  short_description: Render 30-second 3D explainers with synced narration
+  default_prompt: Use $make-zack-d-films-shorts to make a video about what would happen
+    if Earth lost its atmosphere.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

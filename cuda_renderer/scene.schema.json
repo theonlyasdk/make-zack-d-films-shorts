@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://make-zack-d-films-shorts/schema/scene.schema.json",
+  "title": "ZDF CUDA/OptiX Scene IR",
+  "description": "Declarative 3D Scene Intermediate Representation for zdf-render (OptiX + CUDA path tracer), aligned with make-zack-d-films-shorts production defaults.",
+  "type": "object",
+  "required": ["version", "render", "camera", "objects"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "render": {
+      "type": "object",
+      "description": "Render quality, resolution, timing, and color pipeline settings.",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": ["master", "preview", "mute_hook", "custom"],
+          "default": "master"
+        },
+        "width": { "type": "integer", "minimum": 64, "default": 1296 },
+        "height": { "type": "integer", "minimum": 64, "default": 2304 },
+        "resolution_percentage": { "type": "integer", "minimum": 10, "maximum": 200, "default": 100 },
+        "fps_num": { "type": "integer", "default": 30000 },
+        "fps_den": { "type": "integer", "default": 1001 },
+        "frame_start": { "type": "integer", "minimum": 1, "default": 1 },
+        "frame_end": { "type": "integer", "minimum": 1, "default": 884 },
+        "seed": { "type": "integer", "default": 73129 },
+        "animated_seed": { "type": "boolean", "default": false },
+        "samples_min": { "type": "integer", "minimum": 1, "default": 32 },
+        "samples_max": { "type": "integer", "minimum": 1, "default": 256 },
+        "adaptive_threshold": { "type": "number", "minimum": 0.0, "default": 0.008 },
+        "max_bounces": { "type": "integer", "minimum": 1, "maximum": 32, "default": 10 },
+        "diffuse_bounces": { "type": "integer", "minimum": 0, "maximum": 16, "default": 3 },
+        "glossy_bounces": { "type": "integer", "minimum": 0, "maximum": 16, "default": 4 },
+        "transmission_bounces": { "type": "integer", "minimum": 0, "maximum": 16, "default": 8 },
+        "transparent_max_bounces": { "type": "integer", "minimum": 0, "maximum": 32, "default": 12 },
+        "volume_bounces": { "type": "integer", "minimum": 0, "maximum": 8, "default": 2 },
+        "denoiser": {
+          "type": "string",
+          "enum": ["optix_temporal", "optix_aov", "none"],
+          "default": "optix_temporal"
+        },
+        "view_transform": {
+          "type": "string",
+          "enum": ["AgX_Medium_High_Contrast", "AgX_Base", "Linear"],
+          "default": "AgX_Medium_High_Contrast"
+        },
+        "exposure": { "type": "number", "default": 0.0 },
+        "film_transparent": { "type": "boolean", "default": true },
+        "output_format": {
+          "type": "string",
+          "enum": ["png16", "png8", "exr16", "raw_rgba8", "mp4"],
+          "default": "png16"
+        },
+        "aovs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["beauty", "albedo", "normal", "depth", "object_id", "shadow_catcher", "motion"]
+          },
+          "default": ["beauty"]
+        },
+        "shutter_angle": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "description": "Studio gradient backdrop or HDRI environment lighting.",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["studio_gradient", "hdri", "solid"],
+          "default": "studio_gradient"
+        },
+        "top_srgb": { "$ref": "#/$defs/vec3", "default": [0.5137, 0.7373, 0.8980] },
+        "bottom_srgb": { "$ref": "#/$defs/vec3", "default": [0.8510, 0.9373, 0.9843] },
+        "ambient_strength": { "type": "number", "minimum": 0.0, "default": 0.12 },
+        "hdri_path": { "type": "string" },
+        "hdri_rotation_deg": { "type": "number", "default": 0.0 },
+        "hdri_strength": { "type": "number", "default": 1.0 }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "description": "Right-handed Z-up camera with 36mm horizontal sensor matching studio.py.",
+      "required": ["position", "target"],
+      "properties": {
+        "sensor_width_mm": { "type": "number", "default": 36.0 },
+        "focal_length_mm": { "$ref": "#/$defs/anim_scalar", "default": 50.0 },
+        "position": { "$ref": "#/$defs/anim_vec3" },
+        "target": { "$ref": "#/$defs/anim_vec3" },
+        "up": { "$ref": "#/$defs/vec3", "default": [0, 0, 1] },
+        "roll_deg": { "$ref": "#/$defs/anim_scalar", "default": 0.0 },
+        "f_stop": { "type": "number", "minimum": 0.0, "default": 0.0 },
+        "focus_distance": { "$ref": "#/$defs/anim_scalar", "default": 0.0 }
+      }
+    },
+    "lights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["disk", "rect", "point", "sun"] },
+          "position": { "$ref": "#/$defs/anim_vec3" },
+          "target": { "$ref": "#/$defs/anim_vec3" },
+          "direction": { "$ref": "#/$defs/vec3" },
+          "color": { "$ref": "#/$defs/vec3", "default": [1, 1, 1] },
+          "power_watts": { "$ref": "#/$defs/anim_scalar", "default": 1000.0 },
+          "radius": { "type": "number", "minimum": 0.001, "default": 1.0 },
+          "size_y": { "type": "number", "minimum": 0.001, "default": 1.0 },
+          "angle_deg": { "type": "number", "default": 0.53 }
+        }
+      }
+    },
+    "materials": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["principled", "fresnel_shell", "shadow_catcher", "emission", "volume"],
+            "default": "principled"
+          },
+          "base_color": { "$ref": "#/$defs/vec3", "default": [0.8, 0.8, 0.8] },
+          "base_color_tex": { "type": "string" },
+          "metallic": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+          "roughness": { "type": "number", "minimum": 0.001, "maximum": 1.0, "default": 0.35 },
+          "roughness_tex": { "type": "string" },
+          "normal_tex": { "type": "string" },
+          "anisotropic": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+          "ior": { "type": "number", "minimum": 1.0, "maximum": 3.0, "default": 1.45 },
+          "transmission": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+          "absorption_color": { "$ref": "#/$defs/vec3", "default": [1.0, 1.0, 1.0] },
+          "absorption_distance": { "type": "number", "minimum": 0.0001, "default": 1.0 },
+          "subsurface_weight": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+          "subsurface_radius": { "$ref": "#/$defs/vec3", "default": [1.0, 0.25, 0.12] },
+          "subsurface_scale": { "type": "number", "minimum": 0.0, "default": 0.02 },
+          "coat_weight": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+          "coat_roughness": { "type": "number", "minimum": 0.001, "maximum": 1.0, "default": 0.05 },
+          "emission_color": { "$ref": "#/$defs/vec3", "default": [0.0, 0.0, 0.0] },
+          "emission_strength": { "$ref": "#/$defs/anim_scalar", "default": 0.0 },
+          "wear_amount": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+          "wear_scale": { "type": "number", "minimum": 0.01, "default": 8.0 },
+          "shell_opacity": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.45 },
+          "shell_fresnel_power": { "type": "number", "minimum": 0.2, "default": 2.2 },
+          "volume_density": { "type": "number", "minimum": 0.0, "default": 1.0 },
+          "volume_anisotropy": { "type": "number", "minimum": -0.9, "maximum": 0.9, "default": 0.3 }
+        }
+      }
+    },
+    "cutaways": {
+      "type": "array",
+      "description": "Analytic ray-time cutaway volumes that slice tagged meshes and cap exposed interiors.",
+      "items": {
+        "type": "object",
+        "required": ["name", "shape", "interior_material"],
+        "properties": {
+          "name": { "type": "string" },
+          "shape": { "type": "string", "enum": ["box", "halfspace", "cylinder", "sphere"] },
+          "position": { "$ref": "#/$defs/anim_vec3", "default": [0, 0, 0] },
+          "rotation_deg": { "$ref": "#/$defs/anim_vec3", "default": [0, 0, 0] },
+          "size": { "$ref": "#/$defs/anim_vec3", "default": [1, 1, 1] },
+          "interior_material": { "type": "string" },
+          "enabled": { "$ref": "#/$defs/anim_bool", "default": true }
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "geometry", "material"],
+        "properties": {
+          "name": { "type": "string" },
+          "is_hero": { "type": "boolean", "default": false },
+          "geometry": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["gltf", "obj", "sphere", "box", "cylinder", "capsule", "torus", "plane", "tube", "lathe", "volume_box", "particles"]
+              },
+              "path": { "type": "string" },
+              "mesh_index": { "type": "integer", "default": -1 },
+              "radius": { "type": "number", "default": 0.5 },
+              "radius_minor": { "type": "number", "default": 0.15 },
+              "height": { "type": "number", "default": 1.0 },
+              "size": { "$ref": "#/$defs/vec3", "default": [1, 1, 1] },
+              "bevel": { "type": "number", "default": 0.0 },
+              "segments": { "type": "integer", "default": 64 },
+              "profile": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/vec2" }
+              },
+              "points": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/vec3" }
+              },
+              "radii": {
+                "type": "array",
+                "items": { "type": "number" }
+              },
+              "cache_path": { "type": "string" }
+            }
+          },
+          "material": { "type": "string" },
+          "cutaway": { "type": "string" },
+          "shadow_catcher": { "type": "boolean", "default": false },
+          "visible": { "$ref": "#/$defs/anim_bool", "default": true },
+          "position": { "$ref": "#/$defs/anim_vec3", "default": [0, 0, 0] },
+          "rotation_deg": { "$ref": "#/$defs/anim_vec3", "default": [0, 0, 0] },
+          "scale": { "$ref": "#/$defs/anim_vec3", "default": [1, 1, 1] },
+          "gltf_animation": { "type": "string" },
+          "animation_time_map": { "$ref": "#/$defs/anim_scalar" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec2": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "keyframe_scalar": {
+      "type": "object",
+      "required": ["frame", "value"],
+      "properties": {
+        "frame": { "type": "number" },
+        "value": { "type": "number" },
+        "interp": { "type": "string", "enum": ["linear", "ease_in_out", "ease_in", "ease_out", "step"], "default": "ease_in_out" }
+      }
+    },
+    "keyframe_vec3": {
+      "type": "object",
+      "required": ["frame", "value"],
+      "properties": {
+        "frame": { "type": "number" },
+        "value": { "$ref": "#/$defs/vec3" },
+        "interp": { "type": "string", "enum": ["linear", "ease_in_out", "ease_in", "ease_out", "step"], "default": "ease_in_out" }
+      }
+    },
+    "keyframe_bool": {
+      "type": "object",
+      "required": ["frame", "value"],
+      "properties": {
+        "frame": { "type": "number" },
+        "value": { "type": "boolean" }
+      }
+    },
+    "anim_scalar": {
+      "oneOf": [
+        { "type": "number" },
+        { "type": "array", "items": { "$ref": "#/$defs/keyframe_scalar" }, "minItems": 1 }
+      ]
+    },
+    "anim_vec3": {
+      "oneOf": [
+        { "$ref": "#/$defs/vec3" },
+        { "type": "array", "items": { "$ref": "#/$defs/keyframe_vec3" }, "minItems": 1 }
+      ]
+    },
+    "anim_bool": {
+      "oneOf": [
+        { "type": "boolean" },
+        { "type": "array", "items": { "$ref": "#/$defs/keyframe_bool" }, "minItems": 1 }
+      ]
+    }
+  }
+}
